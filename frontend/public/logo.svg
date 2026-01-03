@@ -1,0 +1,32 @@
+<svg width="400" height="150" viewBox="0 0 400 150" xmlns="http://www.w3.org/2000/svg">
+  <!-- GENKI 主标题 - 使用 currentColor 以便在 CSS 中控制颜色 -->
+  <text
+    x="200"
+    y="80"
+    text-anchor="middle"
+    font-family="Montserrat, Arial, sans-serif"
+    font-size="72"
+    font-weight="bold"
+    fill="currentColor"
+    letter-spacing="4">GENKI</text>
+
+  <!-- 分割线 -->
+  <line
+    x1="60"
+    y1="95"
+    x2="340"
+    y2="95"
+    stroke="currentColor"
+    stroke-width="1.5"/>
+
+  <!-- 副标题 SUSHI & GRILL -->
+  <text
+    x="200"
+    y="130"
+    text-anchor="middle"
+    font-family="Montserrat, Arial, sans-serif"
+    font-size="18"
+    font-weight="400"
+    fill="currentColor"
+    letter-spacing="6">SUSHI & GRILL</text>
+</svg>

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://railway.app/schema.json",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "Dockerfile"
+  },
+  "deploy": {
+    "restartPolicy": {
+      "type": "ON_FAILURE",
+      "maxRetries": 3
+    },
+    "healthcheckPath": "/health",
+    "healthcheckTimeout": 10,
+    "interval": 30
+  }
+}

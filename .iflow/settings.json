@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@iflow-mcp/chrome-devtools-mcp"
+      ]
+    },
+    "sequential-thinking": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@iflow-mcp/server-sequential-thinking@0.6.2"
+      ]
+    }
+  }
+}
