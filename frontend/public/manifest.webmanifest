@@ -1,0 +1,81 @@
+{
+  "name": "亚琛寿司团购",
+  "short_name": "Gold Sushi",
+  "name_zh": "亚琛寿司团购",
+  "name_de": "Sushi Aachen",
+  "name_en": "Gold Sushi",
+  "description": "德国亚琛日本料理团购平台 - 为学生提供优质寿司团购服务",
+  "description_zh": "德国亚琛日本料理团购平台 - 为学生提供优质寿司团购服务",
+  "description_de": "Sushi-Gruppenkauf-Plattform in Aachen - Hochwertige Sushi-Services für Studenten",
+  "description_en": "Sushi group buying platform in Aachen - Premium sushi services for students",
+  "lang": "de",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#D4AF37",
+  "background_color": "#050505",
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["food", "restaurant", "shopping"],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "菜单",
+      "name_zh": "菜单",
+      "name_de": "Menü",
+      "name_en": "Menu",
+      "short_name": "菜单",
+      "short_name_zh": "菜单",
+      "short_name_de": "Menü",
+      "short_name_en": "Menu",
+      "description": "浏览寿司菜单",
+      "description_zh": "浏览寿司菜单",
+      "description_de": "Sushi-Menü durchsuchen",
+      "description_en": "Browse sushi menu",
+      "url": "/menu",
+      "icons": [
+        {
+          "src": "/icons/icon-192.svg",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "购物车",
+      "name_zh": "购物车",
+      "name_de": "Warenkorb",
+      "name_en": "Cart",
+      "short_name": "购物车",
+      "short_name_zh": "购物车",
+      "short_name_de": "Warenkorb",
+      "short_name_en": "Cart",
+      "description": "查看购物车",
+      "description_zh": "查看购物车",
+      "description_de": "Warenkorb anzeigen",
+      "description_en": "View cart",
+      "url": "/cart",
+      "icons": [
+        {
+          "src": "/icons/icon-192.svg",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false
+}

@@ -1,23 +1,48 @@
 package handler
 
 import (
-	"encoding/json"
+	"fmt"
 	"net/http"
+	"os"
 	"sushi-backend/internal/model"
 	"sushi-backend/internal/repository"
+	"sushi-backend/internal/service"
 
 	"github.com/gin-gonic/gin"
 )
 
 // PushHandler 推送处理器
 type PushHandler struct {
-	pushRepo    *repository.PushRepository
+	pushRepo       *repository.PushRepository
+	webPushSvc     *service.WebPushService
+	templateSvc    *service.NotificationTemplateService
 }
 
 // NewPushHandler 创建推送处理器
 func NewPushHandler(pushRepo *repository.PushRepository) *PushHandler {
+	// 从环境变量获取VAPID密钥
+	vapidPrivateKey := os.Getenv("VAPID_PRIVATE_KEY")
+	vapidPublicKey := os.Getenv("VAPID_PUBLIC_KEY")
+	subject := os.Getenv("VAPID_SUBJECT")
+
+	// 如果没有配置，使用默认值
+	if vapidPrivateKey == "" {
+		vapidPrivateKey = "default_private_key"
+	}
+	if vapidPublicKey == "" {
+		vapidPublicKey = "default_public_key"
+	}
+	if subject == "" {
+		subject = "mailto:contact@sushiaachen.de"
+	}
+
+	webPushSvc := service.NewWebPushService(vapidPrivateKey, vapidPublicKey, subject)
+	templateSvc := service.NewNotificationTemplateService()
+
 	return &PushHandler{
-		pushRepo: pushRepo,
+		pushRepo:    pushRepo,
+		webPushSvc:  webPushSvc,
+		templateSvc: templateSvc,
 	}
 }
 
@@ -124,27 +149,21 @@ func (h *PushHandler) SendPush(c *gin.Context) {
 
 // sendToSubscription 发送推送到单个订阅
 func (h *PushHandler) sendToSubscription(sub *model.PushSubscription, payload *model.PushPayload) error {
-	// 构建 Web Push 载荷
-	pushPayload := map[string]interface{}{
-		"title": payload.Title,
-		"body":  payload.Body,
-		"icon":  payload.Icon,
-		"badge": payload.Badge,
-		"data":  payload.Data,
+	// 设置默认图标和徽章
+	if payload.Icon == "" {
+		payload.Icon = "/icons/icon-192.svg"
+	}
+	if payload.Badge == "" {
+		payload.Badge = "/icons/icon-192.svg"
 	}
 
-	if payload.Tag != "" {
-		pushPayload["tag"] = payload.Tag
+	// 使用Web Push服务发送
+	err := h.webPushSvc.SendNotification(sub, payload)
+	if err != nil {
+		// 记录错误但不中断
+		fmt.Printf("Failed to send push to %s: %v\n", sub.Endpoint, err)
+		return err
 	}
-	if payload.URL != "" {
-		pushPayload["url"] = payload.URL
-	}
-
-	jsonPayload, _ := json.Marshal(pushPayload)
-
-	// TODO: 集成 web-push 库发送实际推送
-	// 这里是一个占位实现
-	_ = jsonPayload
 
 	return nil
 }
@@ -156,8 +175,12 @@ func (h *PushHandler) SendOrderNotification(userID string, orderNo string, statu
 		return
 	}
 
-	title := getOrderTitle(status, locale)
-	body := getOrderBody(orderNo, status, locale)
+	data := service.NotificationData{
+		OrderNo: orderNo,
+		Status:  status,
+	}
+
+	title, body := h.templateSvc.GetOrderNotification(data, locale)
 
 	payload := &model.PushPayload{
 		Title: title,
@@ -166,6 +189,7 @@ func (h *PushHandler) SendOrderNotification(userID string, orderNo string, statu
 		Data: map[string]interface{}{
 			"order_no": orderNo,
 			"status":   status,
+			"url":      "/orders/" + orderNo,
 		},
 	}
 
@@ -179,8 +203,12 @@ func (h *PushHandler) SendGroupBuyNotification(userID string, code string, resul
 		return
 	}
 
-	title := getGroupBuyTitle(result, locale)
-	body := getGroupBuyBody(code, result, locale)
+	data := service.NotificationData{
+		Code:   code,
+		Result: result,
+	}
+
+	title, body := h.templateSvc.GetGroupBuyNotification(data, locale)
 
 	payload := &model.PushPayload{
 		Title: title,
@@ -189,115 +217,11 @@ func (h *PushHandler) SendGroupBuyNotification(userID string, code string, resul
 		Data: map[string]interface{}{
 			"code":   code,
 			"result": result,
+			"url":    "/groupbuy/" + code,
 		},
 	}
 
 	h.sendToSubscription(sub, payload)
-}
-
-// 通知模板
-func getOrderTitle(status string, locale string) string {
-	templates := map[string]map[string]string{
-		"zh": {
-			"PAID":      "订单已支付",
-			"PROCESSING": "订单处理中",
-			"READY":     "订单已备好",
-			"COMPLETED": "订单已完成",
-		},
-		"de": {
-			"PAID":      "Bestellung bezahlt",
-			"PROCESSING": "Bestellung wird bearbeitet",
-			"READY":     "Bestellung abholbereit",
-			"COMPLETED": "Bestellung abgeschlossen",
-		},
-		"en": {
-			"PAID":      "Order paid",
-			"PROCESSING": "Order processing",
-			"READY":     "Order ready for pickup",
-			"COMPLETED": "Order completed",
-		},
-	}
-	if m, ok := templates[locale]; ok {
-		if t, ok := m[status]; ok {
-			return t
-		}
-	}
-	return "Order update"
-}
-
-func getOrderBody(orderNo string, status string, locale string) string {
-	templates := map[string]map[string]string{
-		"zh": {
-			"PAID":      "订单 " + orderNo + " 已支付，请等待处理",
-			"PROCESSING": "订单 " + orderNo + " 正在处理中",
-			"READY":     "订单 " + orderNo + " 已备好，请来取餐",
-			"COMPLETED": "感谢您的订单 " + orderNo,
-		},
-		"de": {
-			"PAID":      "Bestellung " + orderNo + " bezahlt, wird bearbeitet",
-			"PROCESSING": "Bestellung " + orderNo + " wird bearbeitet",
-			"READY":     "Bestellung " + orderNo + " abholbereit",
-			"COMPLETED": "Vielen Dank für Ihre Bestellung " + orderNo,
-		},
-		"en": {
-			"PAID":      "Order " + orderNo + " paid, processing now",
-			"PROCESSING": "Order " + orderNo + " is being processed",
-			"READY":     "Order " + orderNo + " is ready for pickup",
-			"COMPLETED": "Thank you for your order " + orderNo,
-		},
-	}
-	if m, ok := templates[locale]; ok {
-		if t, ok := m[status]; ok {
-			return t
-		}
-	}
-	return "Order " + orderNo + " status: " + status
-}
-
-func getGroupBuyTitle(result string, locale string) string {
-	templates := map[string]map[string]string{
-		"zh": {
-			"SUCCESS": "拼团成功！",
-			"FAILED":  "拼团失败",
-		},
-		"de": {
-			"SUCCESS": "Gruppenkauf erfolgreich!",
-			"FAILED":  "Gruppenkauf fehlgeschlagen",
-		},
-		"en": {
-			"SUCCESS": "Group buy successful!",
-			"FAILED":  "Group buy failed",
-		},
-	}
-	if m, ok := templates[locale]; ok {
-		if t, ok := m[result]; ok {
-			return t
-		}
-	}
-	return "Group buy " + result
-}
-
-func getGroupBuyBody(code string, result string, locale string) string {
-	templates := map[string]map[string]string{
-		"zh": {
-			"SUCCESS": "拼团码 " + code + " 已成团，感谢您的参与！",
-			"FAILED":  "拼团码 " + code + " 未能在规定时间内成团，将自动退款",
-		},
-		"de": {
-			"SUCCESS": "Gruppenkauf " + code + " war erfolgreich!",
-			"FAILED":  "Gruppenkauf " + code + " ist abgelaufen",
-		},
-		"en": {
-			"SUCCESS": "Group buy " + code + " is successful!",
-			"FAILED":  "Group buy " + code + " has expired",
-		},
-	}
-	if m, ok := templates[locale]; ok {
-		if t, ok := m[result]; ok {
-			return t
-		}
-	}
-	return "Group buy " + code + " " + result
 }
 
 // APNS 占位（iOS 推送）- 未实现

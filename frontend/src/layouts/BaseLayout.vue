@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { useCartStore } from '../stores/cart'
+import NotificationPermission from '../components/NotificationPermission.vue'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -102,6 +103,9 @@ onUnmounted(() => {
       <slot></slot>
     </main>
 
+    <!-- Notification Permission Prompt (Mobile/Tablet Only) -->
+    <NotificationPermission />
+
     <!-- Bottom Navigation (Mobile) -->
     <nav class="bottom-nav-premium">
       <router-link to="/" class="b-nav-item" :class="{ active: isActive('/') }">
@@ -126,7 +130,7 @@ onUnmounted(() => {
         </div>
       </router-link>
 
-      <router-link to="/orders" class="b-nav-item" :class="{ active: isActive('/orders') }">
+      <router-link v-if="userStore.isLoggedIn" to="/orders" class="b-nav-item" :class="{ active: isActive('/orders') }">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
           <line x1="8" y1="10" x2="16" y2="10"></line>
@@ -160,9 +164,16 @@ onUnmounted(() => {
 <style scoped>
 .layout {
   background-color: #050505;
+  height: 100vh;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
 }
 
 /* ========== Header ========== */
@@ -172,7 +183,7 @@ onUnmounted(() => {
   left: 0;
   right: 0;
   z-index: 1000;
-  padding: 20px 0;
+  padding: 5px 0;
   transition: all 0.3s ease;
 }
 
@@ -316,6 +327,18 @@ onUnmounted(() => {
 /* ========== Main Content ========== */
 .main-content-premium {
   flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-top: 45px; /* Header height */
+  padding-bottom: 80px; /* Bottom nav height */
+}
+
+@media (min-width: 768px) {
+  .main-content-premium {
+    padding-bottom: 0;
+  }
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 /* ========== Bottom Nav ========== */

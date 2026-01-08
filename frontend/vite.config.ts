@@ -1,8 +1,21 @@
 import { fileURLToPath, URL } from 'node:url'
-
+import { readFileSync, existsSync } from 'fs'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
+import path from 'path'
+
+// 检查是否存在自签名证书
+const certPath = path.resolve(__dirname, 'cert.pem')
+const keyPath = path.resolve(__dirname, 'key.pem')
+const hasHttpsCert = existsSync(certPath) && existsSync(keyPath)
+
+const httpsConfig = hasHttpsCert ? {
+  https: {
+    cert: readFileSync(certPath),
+    key: readFileSync(keyPath),
+  },
+} : {}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -11,32 +24,20 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'icons/*.svg'],
-      manifest: {
-        name: 'Sushi Aachen',
-        short_name: 'Sushi',
-        description: '亚琛寿司团购 - 秒杀拼团',
-        lang: 'de',
-        start_url: '/',
-        display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#ff6b35',
-        icons: [
-          { src: '/icons/icon-192.svg', sizes: '192x192', type: 'image/svg+xml' },
-          { src: '/icons/icon-512.svg', sizes: '512x512', type: 'image/svg+xml' }
-        ]
-      },
+      manifest: false, // Use our custom manifest.webmanifest file
       workbox: {
         // 性能优化：缓存策略
         runtimeCaching: [
           {
-            // 缓存图片 - StaleWhileRevalidate 策略
+            // 缓存图片 - StaleWhileRevalidate 策略，按尺寸分级缓存
             urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/,
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'image-cache',
               expiration: {
-                maxEntries: 100,
+                maxEntries: 200,
                 maxAgeSeconds: 7 * 24 * 60 * 60, // 7天
+                purgeOnQuotaError: true,
               },
               cacheableResponse: {
                 statuses: [0, 200],
@@ -44,20 +45,49 @@ export default defineConfig({
             },
           },
           {
-            // 缓存字体
+            // 缓存字体 - CacheFirst 策略
             urlPattern: /\.(?:woff|woff2|ttf|eot)$/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'font-cache',
               expiration: {
-                maxEntries: 20,
+                maxEntries: 30,
                 maxAgeSeconds: 30 * 24 * 60 * 60, // 30天
               },
             },
           },
           {
-            // 缓存 API 响应 (商品列表等)
-            urlPattern: /^https:\/\/api\./,
+            // 缓存菜单数据 - NetworkFirst 策略
+            urlPattern: ({ url }) => {
+              return url.pathname === '/api/menu' || url.pathname.startsWith('/api/categories')
+            },
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'menu-cache',
+              expiration: {
+                maxEntries: 10,
+                maxAgeSeconds: 10 * 60, // 10分钟
+              },
+              networkTimeoutSeconds: 5,
+            },
+          },
+          {
+            // 缓存活动数据 - StaleWhileRevalidate 策略
+            urlPattern: ({ url }) => {
+              return url.pathname.startsWith('/api/activities') || url.pathname.startsWith('/api/seckill')
+            },
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'activities-cache',
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 5 * 60, // 5分钟
+              },
+            },
+          },
+          {
+            // 缓存其他 API 响应 - NetworkFirst 策略
+            urlPattern: /^\/api\//,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'api-cache',
@@ -69,6 +99,12 @@ export default defineConfig({
             },
           },
         ],
+        // 预缓存关键资源
+        globPatterns: [
+          '**/*.{js,css,html,ico,png,svg}',
+        ],
+        // 缓存版本控制
+        cleanupOutdatedCaches: true,
         // 性能优化：跳过等待
         skipWaiting: true,
         clientsClaim: true,
@@ -119,6 +155,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    ...httpsConfig,
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
